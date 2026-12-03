@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "Face Gate"
+description = "A local-network face identification web app: phones scan enrolled people, while a laptop hosts the roster and laptop-only enrollment review."
+version = "1.0.0"
+id = "artifacts/face-gate"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 20887
+
+[services.development]
+run = "pnpm --filter @workspace/face-gate run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/face-gate", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/face-gate/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "20887"
+BASE_PATH = "/"

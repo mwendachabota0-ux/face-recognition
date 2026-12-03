@@ -10,6 +10,8 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: face-gate
+    description: Local face identification and enrollment review
 paths:
   /healthz:
     get:
@@ -24,6 +26,204 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /face-gate/runtime:
+    get:
+      operationId: getFaceGateRuntime
+      tags: [face-gate]
+      summary: Read local runtime capabilities
+      description: Reports whether the app is running in safe Replit preview mode or local laptop mode.
+      responses:
+        "200":
+          description: Runtime capabilities
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FaceGateRuntime"
+  /face-gate/identify:
+    post:
+      operationId: identifyFaceGatePerson
+      tags: [face-gate]
+      summary: Match a phone-generated face descriptor
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FaceMatchInput"
+      responses:
+        "200":
+          description: Recognized profile or unknown result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FaceMatchResult"
+        "400":
+          description: Invalid face descriptor
+  /face-gate/enrollment-requests:
+    post:
+      operationId: createEnrollmentRequest
+      tags: [face-gate]
+      summary: Submit a camera-only enrollment request for review
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EnrollmentRequestInput"
+      responses:
+        "201":
+          description: Enrollment request queued for laptop review
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnrollmentRequestReceipt"
+        "400":
+          description: Request did not satisfy enrollment requirements
+        "403":
+          description: Enrollment submissions are disabled in preview mode
+  /face-gate/admin/overview:
+    get:
+      operationId: getFaceGateAdminOverview
+      tags: [face-gate]
+      summary: Get local roster and pending-request counts
+      responses:
+        "200":
+          description: Admin overview
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FaceGateAdminOverview"
+        "403":
+          description: Admin functions are available only from the laptop
+  /face-gate/admin/profiles:
+    get:
+      operationId: listFaceGateProfiles
+      tags: [face-gate]
+      summary: List enrolled people for laptop administration
+      responses:
+        "200":
+          description: Enrolled profiles
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FaceGateProfileList"
+        "403":
+          description: Admin functions are available only from the laptop
+  /face-gate/admin/enrollment-requests:
+    get:
+      operationId: listPendingEnrollmentRequests
+      tags: [face-gate]
+      summary: List pending enrollment requests
+      responses:
+        "200":
+          description: Pending requests and review image paths
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PendingEnrollmentRequestList"
+        "403":
+          description: Admin functions are available only from the laptop
+  /face-gate/admin/enrollment-requests/{requestId}/captures/{captureIndex}:
+    get:
+      operationId: getPendingEnrollmentCapture
+      tags: [face-gate]
+      summary: View a pending request image from the laptop Admin page
+      parameters:
+        - name: requestId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: captureIndex
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 3
+      responses:
+        "200":
+          description: Enrollment capture image
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+        "403":
+          description: Admin functions are available only from the laptop
+        "404":
+          description: Request or image not found
+  /face-gate/admin/enrollment-requests/{requestId}/approve:
+    post:
+      operationId: approveEnrollmentRequest
+      tags: [face-gate]
+      summary: Approve a request and choose its profile photo
+      parameters:
+        - name: requestId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApproveEnrollmentInput"
+      responses:
+        "201":
+          description: New enrolled profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FaceGateProfile"
+        "403":
+          description: Admin functions are available only from the laptop
+        "404":
+          description: Pending request not found or expired
+  /face-gate/admin/enrollment-requests/{requestId}/reject:
+    post:
+      operationId: rejectEnrollmentRequest
+      tags: [face-gate]
+      summary: Reject a request and permanently delete all its data
+      parameters:
+        - name: requestId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Request and associated data deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeleteEnrollmentRequestResult"
+        "403":
+          description: Admin functions are available only from the laptop
+        "404":
+          description: Pending request not found or expired
+  /face-gate/profiles/{profileId}/photo:
+    get:
+      operationId: getFaceGateProfilePhoto
+      tags: [face-gate]
+      summary: Serve an approved profile photo to scan phones
+      parameters:
+        - name: profileId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Approved profile photo
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+        "404":
+          description: Profile photo not found
 components:
   schemas:
     HealthStatus:
@@ -33,4 +233,169 @@ components:
           type: string
       required:
         - status
+    FaceDescriptor:
+      type: array
+      minItems: 128
+      maxItems: 128
+      items:
+        type: number
+        format: float
+    FaceGateRuntime:
+      type: object
+      properties:
+        mode:
+          type: string
+          enum: [preview, local]
+        cameraCaptureEnabled:
+          type: boolean
+        scanUrls:
+          type: array
+          items:
+            type: string
+        adminLocalOnly:
+          type: boolean
+      required: [mode, cameraCaptureEnabled, scanUrls, adminLocalOnly]
+    FaceGateProfile:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        photoUrl:
+          type: string
+        templateCount:
+          type: integer
+      required: [id, name, createdAt, photoUrl, templateCount]
+    FaceGateProfileList:
+      type: array
+      items:
+        $ref: "#/components/schemas/FaceGateProfile"
+    FaceMatchInput:
+      type: object
+      properties:
+        descriptor:
+          $ref: "#/components/schemas/FaceDescriptor"
+      required: [descriptor]
+    FaceMatchResult:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [recognized, unknown]
+        profile:
+          anyOf:
+            - $ref: "#/components/schemas/FaceGateProfile"
+            - type: "null"
+        distance:
+          type: ["number", "null"]
+          format: float
+        threshold:
+          type: number
+          format: float
+      required: [status, profile, distance, threshold]
+    EnrollmentCaptureInput:
+      type: object
+      properties:
+        imageData:
+          type: string
+          maxLength: 2500000
+          description: JPEG data URL captured directly from the camera for laptop review.
+        descriptor:
+          $ref: "#/components/schemas/FaceDescriptor"
+      required: [imageData, descriptor]
+    EnrollmentRequestInput:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        consent:
+          type: boolean
+          enum: [true]
+        captures:
+          type: array
+          minItems: 4
+          maxItems: 4
+          items:
+            $ref: "#/components/schemas/EnrollmentCaptureInput"
+      required: [name, consent, captures]
+    EnrollmentRequestReceipt:
+      type: object
+      properties:
+        requestId:
+          type: string
+        submittedAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum: [pending]
+      required: [requestId, submittedAt, expiresAt, status]
+    PendingEnrollmentCapture:
+      type: object
+      properties:
+        index:
+          type: integer
+          minimum: 0
+          maximum: 3
+        imageUrl:
+          type: string
+      required: [index, imageUrl]
+    PendingEnrollmentRequest:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        submittedAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        captures:
+          type: array
+          minItems: 4
+          maxItems: 4
+          items:
+            $ref: "#/components/schemas/PendingEnrollmentCapture"
+      required: [id, name, submittedAt, expiresAt, captures]
+    PendingEnrollmentRequestList:
+      type: array
+      items:
+        $ref: "#/components/schemas/PendingEnrollmentRequest"
+    FaceGateAdminOverview:
+      type: object
+      properties:
+        profileCount:
+          type: integer
+        pendingRequestCount:
+          type: integer
+        runtime:
+          $ref: "#/components/schemas/FaceGateRuntime"
+      required: [profileCount, pendingRequestCount, runtime]
+    ApproveEnrollmentInput:
+      type: object
+      properties:
+        selectedCaptureIndex:
+          type: integer
+          minimum: 0
+          maximum: 3
+      required: [selectedCaptureIndex]
+    DeleteEnrollmentRequestResult:
+      type: object
+      properties:
+        deleted:
+          type: boolean
+          enum: [true]
+      required: [deleted]
 
