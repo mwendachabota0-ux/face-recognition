@@ -11,9 +11,9 @@ A consent-based, local-network roster check-in tool: the phone processes one sti
 - `pnpm run build` — typecheck + build all packages
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
 - `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
-- Laptop setup: see `FACE-GATE-LOCAL-SETUP.md`
+- Windows PC setup: see `FACE-GATE-LOCAL-SETUP.md`
 - Local-only environment: `FACE_GATE_MODE=local`, `FACE_GATE_TLS_CERT`, and `FACE_GATE_TLS_KEY`; these are intentionally not enabled in Replit.
-- Local data is stored under `~/.face-gate` by default, not in Replit Postgres.
+- Local data is stored under `~/.face-gate` by default, not in Replit Postgres. The Windows setup guide configures `%LOCALAPPDATA%\FaceGate\data` with a restricted ACL.
 
 ## Stack
 
@@ -53,9 +53,10 @@ _No additional preferences recorded._
 
 ## Gotchas
 
-- Phone camera access requires trusted HTTPS for the laptop's private Wi-Fi address; `localhost` is used for laptop administration.
+- The Windows PC hosts the local web app; phone camera access requires trusted HTTPS for its private Wi-Fi address, while `localhost` is used for laptop administration.
 - Model weights are copied from the installed face-api package during frontend dev/build and are ignored by Git.
 - Never enable local mode on a hosted runtime; the server also checks Replit environment markers.
+- Root package installation and the API development launcher use Node.js scripts instead of Unix-only shell commands, so the local server can run from Windows PowerShell.
 
 ## Pointers
 

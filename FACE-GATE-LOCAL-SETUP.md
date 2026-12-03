@@ -12,51 +12,75 @@ there. This is intentional: the preview server is not the trusted laptop on the
 same Wi-Fi network, so sending biometric data to it would violate the product's
 privacy boundary.
 
-## Run on the laptop
+## Run on a Windows PC
 
-1. Install Node.js 24 and pnpm, then open this project on the laptop.
-2. Create a trusted HTTPS certificate for `localhost` and the laptop's current
-   private Wi-Fi address. For example, with `mkcert` installed:
+1. Put this project on the Windows PC. Install Node.js 24 and pnpm (for example,
+   run `npm install --global pnpm@10.26.1` after installing Node.js), then open
+   PowerShell in the project folder.
+2. Find the PC's Wi-Fi IPv4 address with `ipconfig`. Install `mkcert` for Windows
+   (for example, with `winget install --id FiloSottile.mkcert --exact` when that
+   package is available). In PowerShell, make a certificate for `localhost` and
+   that address:
 
-   ```sh
-   mkdir -p "$HOME/.config/face-gate"
+   ```powershell
+   $wifiIp = Read-Host "Enter the PC's private Wi-Fi IPv4 address"
+   $certDir = Join-Path $env:LOCALAPPDATA "FaceGate\certs"
+   New-Item -ItemType Directory -Force -Path $certDir | Out-Null
+
    mkcert -install
-   mkcert -cert-file "$HOME/.config/face-gate/face-gate.crt" \
-     -key-file "$HOME/.config/face-gate/face-gate.key" \
-     localhost 127.0.0.1 ::1 192.168.1.25
+   mkcert -cert-file (Join-Path $certDir "face-gate.crt") `
+     -key-file (Join-Path $certDir "face-gate.key") `
+     localhost 127.0.0.1 ::1 $wifiIp
    ```
 
-   Replace `192.168.1.25` with the laptop's Wi-Fi address. Keep the certificate
-   and private key outside the project. Run `mkcert -CAROOT` to find the
-   `rootCA.pem` file, then install and trust that root certificate on each phone
+   Keep both certificate files outside the project. Run `mkcert -CAROOT` to
+   find `rootCA.pem`, then install and trust that root certificate on each phone
    that will use the scan page. Never copy `rootCA-key.pem` to a phone. Phone
    browsers need a trusted HTTPS origin to grant camera access over Wi-Fi.
-3. Build the web app and start the laptop server:
+3. Allow inbound TCP port 8080 on **Private networks only** in Windows Defender
+   Firewall. If Node.js prompts for network access, allow it on private
+   networks and do not enable public-network access.
+4. Build the web app and start the local server from the same PowerShell window:
 
-   ```sh
+   ```powershell
    pnpm install
    pnpm --filter @workspace/face-gate run build
-   FACE_GATE_MODE=local \
-     FACE_GATE_TLS_CERT="$HOME/.config/face-gate/face-gate.crt" \
-     FACE_GATE_TLS_KEY="$HOME/.config/face-gate/face-gate.key" \
-     PORT=8080 \
-     pnpm --filter @workspace/api-server run dev
+
+   $dataDir = Join-Path $env:LOCALAPPDATA "FaceGate\data"
+   New-Item -ItemType Directory -Force -Path $dataDir | Out-Null
+   $account = whoami
+   icacls $dataDir /inheritance:r
+   icacls $dataDir /grant:r `
+     "${account}:(OI)(CI)F" `
+     "*S-1-5-18:(OI)(CI)F" `
+     "*S-1-5-32-544:(OI)(CI)F"
+
+   $env:FACE_GATE_DATA_DIR = $dataDir
+   $env:FACE_GATE_MODE = "local"
+   $env:FACE_GATE_TLS_CERT = Join-Path $certDir "face-gate.crt"
+   $env:FACE_GATE_TLS_KEY = Join-Path $certDir "face-gate.key"
+   $env:PORT = "8080"
+   pnpm --filter @workspace/api-server run dev
    ```
 
-   The build copies the required face model weights from the installed
+   The ACL grants access to the signed-in account, SYSTEM, and local
+   Administrators, and passes down to files and folders created inside the data
+   directory. Keep the private certificate key and Face Gate data on the PC;
+   enable BitLocker and do not share the Windows account or data folder.
+
+   The frontend build copies the required face model weights from the installed
    `@vladmandic/face-api` package into an ignored local `public/models` folder.
-   The weights are served by the laptop; camera images and descriptors are not
-   sent to a model provider.
+   The weights are served by the PC; camera images and descriptors are not sent
+   to a model provider.
 
-4. On the laptop, open `https://localhost:8080/admin`. The page displays a QR
-   code for each private network address it finds. Scan one with a phone on the
-   same Wi-Fi network.
-5. If the laptop's Wi-Fi address changes, create a new certificate for that
-   address and restart the server.
+5. On the PC, open `https://localhost:8080/admin`. The page displays a QR code
+   for each private network address it finds. Scan one with a phone on the same
+   Wi-Fi network.
+6. If the PC's Wi-Fi address changes, create a new certificate for that address
+   and restart the server.
 
-Local data is stored in `~/.face-gate` by default with owner-only directory and
-file permissions. The app relies on the laptop's operating-system account and
-disk protection; do not share the laptop account or its data folder.
+The API launcher and package-install checks use Node.js scripts so they work in
+PowerShell without a Unix shell.
 
 ## V1 safeguards
 
