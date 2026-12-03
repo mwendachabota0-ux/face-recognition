@@ -59,6 +59,8 @@ paths:
                 $ref: "#/components/schemas/FaceMatchResult"
         "400":
           description: Invalid face descriptor
+        "403":
+          description: Identification is disabled outside the trusted local laptop
   /face-gate/enrollment-requests:
     post:
       operationId: createEnrollmentRequest
@@ -80,7 +82,7 @@ paths:
         "400":
           description: Request did not satisfy enrollment requirements
         "403":
-          description: Enrollment submissions are disabled in preview mode
+          description: Enrollment submissions are disabled outside the trusted local network
   /face-gate/admin/overview:
     get:
       operationId: getFaceGateAdminOverview
@@ -224,6 +226,8 @@ paths:
                 format: binary
         "404":
           description: Profile photo not found
+        "403":
+          description: Profile photos are available only on the trusted local network
 components:
   schemas:
     HealthStatus:

@@ -1,44 +1,61 @@
-# [Project name]
+# Face Gate
 
-_Replace the heading above with the project's name, and this line with one sentence describing what this app does for users._
+A consent-based, local-network roster check-in tool: the phone processes one still at a time, and a laptop admin reviews enrollment requests.
 
 ## Run & Operate
 
-- `pnpm --filter @workspace/api-server run dev` — run the API server (port 5000)
+- `pnpm --filter @workspace/face-gate run dev` — run the Replit-safe web preview
+- `pnpm --filter @workspace/face-gate run build` — build the frontend and copy local model assets
+- `pnpm --filter @workspace/api-server run dev` — run the shared API service
 - `pnpm run typecheck` — full typecheck across all packages
 - `pnpm run build` — typecheck + build all packages
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
 - `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
-- Required env: `DATABASE_URL` — Postgres connection string
+- Laptop setup: see `FACE-GATE-LOCAL-SETUP.md`
+- Local-only environment: `FACE_GATE_MODE=local`, `FACE_GATE_TLS_CERT`, and `FACE_GATE_TLS_KEY`; these are intentionally not enabled in Replit.
+- Local data is stored under `~/.face-gate` by default, not in Replit Postgres.
 
 ## Stack
 
 - pnpm workspaces, Node.js 24, TypeScript 5.9
 - API: Express 5
-- DB: PostgreSQL + Drizzle ORM
-- Validation: Zod (`zod/v4`), `drizzle-zod`
+- Data: laptop-local JSON metadata and JPEG files; no database service
+- On-device processing: `@vladmandic/face-api` in the phone browser
+- Validation: Zod (`zod/v4`)
 - API codegen: Orval (from OpenAPI spec)
-- Build: esbuild (CJS bundle)
+- Build: Vite frontend + esbuild API bundle
 
 ## Where things live
 
-_Populate as you build — short repo map plus pointers to the source-of-truth file for DB schema, API contracts, theme files, etc._
+- `artifacts/face-gate/src/pages/` — phone scan and laptop Admin pages
+- `artifacts/face-gate/src/lib/face-processing.ts` — still-image capture and on-device descriptor extraction
+- `artifacts/api-server/src/routes/face-gate.ts` — matching, enrollment, and admin endpoints
+- `artifacts/api-server/src/lib/face-gate-store.ts` — laptop-local templates, profile images, and expiring requests
+- `lib/api-spec/openapi.yaml` — API source of truth
+- `FACE-GATE-LOCAL-SETUP.md` — HTTPS, Wi-Fi, and local run instructions
 
 ## Architecture decisions
 
-_Populate as you build — non-obvious choices a reader couldn't infer from the code (3-5 bullets)._
+- Replit hosted preview is read-only for biometric operations; local mode is disabled automatically inside Replit.
+- No cloud database or external face-recognition API; laptop-local files hold the roster and six-hour review queue.
+- Admin endpoints require a local-mode runtime, a loopback connection, and a localhost origin; a hidden link is not the access boundary.
+- Face matching returns Unknown for weak or ambiguous results; a guard makes the access decision.
 
 ## Product
 
-_Describe the high-level user-facing capabilities of this app once they exist._
+- Guards request one still capture and see a roster match or Unknown.
+- Unknown people can consent to submit four camera captures for in-person admin review.
+- Laptop admins approve or reject, select the profile photo, and manage the enrolled roster.
 
 ## User preferences
 
-_Populate as you build — explicit user instructions worth remembering across sessions._
+_No additional preferences recorded._
 
 ## Gotchas
 
-_Populate as you build — sharp edges, "always run X before Y" rules._
+- Phone camera access requires trusted HTTPS for the laptop's private Wi-Fi address; `localhost` is used for laptop administration.
+- Model weights are copied from the installed face-api package during frontend dev/build and are ignored by Git.
+- Never enable local mode on a hosted runtime; the server also checks Replit environment markers.
 
 ## Pointers
 

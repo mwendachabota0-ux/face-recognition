@@ -53,3 +53,6 @@ Thumbs.db
 # Replit
 .cache/
 .local/
+
+# Generated, local face-model weights (copied from the installed package)
+/artifacts/face-gate/public/models/

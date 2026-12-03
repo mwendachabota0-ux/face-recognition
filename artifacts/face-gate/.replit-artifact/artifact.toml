@@ -1,7 +1,7 @@
 kind = "web"
 previewPath = "/"
 title = "Face Gate"
-description = "A local-network face identification web app: phones scan enrolled people, while a laptop hosts the roster and laptop-only enrollment review."
+description = "A consent-based local-network roster check-in app. Phones process one still image at a time; a laptop-local service matches enrolled templates and provides in-person enrollment review."
 version = "1.0.0"
 id = "artifacts/face-gate"
 router = "path"
