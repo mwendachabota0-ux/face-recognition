@@ -1,0 +1,17 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "WecyKT71b1em29JCL8qsv"
+uri = "file://.local/conversation-workspace/files/local-face-recognition-v1-brief.md"
+type = "text"
+title = "Local Face Recognition Gate App — V1 Build Brief"
+description = "Updated V1 brief: invalid captures with no face, multiple faces, or obvious blur trigger a retake."
+logical_id = "f98d282e-4c82-4133-925a-4bf9217c7e19"
+content_hash = "sha256:d4d4f7f4330cc5e4ab335a7be1ea007d43b902f28c52d7a59fd522fb98562212"
+size = 16534
+mtime_ms = 1796272936825
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/conversation:21b28389-3db4-4b5b-ac2c-9dff585995eb/f98d282e-4c82-4133-925a-4bf9217c7e19/23ebf837-2dea-41b1-928d-e8480c52ebe2"
+storage_version_token = "1796272942426000"
+content_type = "text/markdown"
+source_uri = "file://local-face-recognition-v1-brief.md"
